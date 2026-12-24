@@ -177,6 +177,11 @@ extern int	key_down;
 extern int	key_strafeleft;
 extern int	key_straferight;
 
+extern int	key_altup;
+extern int	key_altdown;
+extern int	key_altstrafeleft;
+extern int	key_altstraferight;
+
 extern int	key_fire;
 extern int	key_use;
 extern int	key_strafe;
@@ -235,6 +240,11 @@ default_t	defaults[] =
     {"key_down",&key_down, KEY_DOWNARROW},
     {"key_strafeleft",&key_strafeleft, ','},
     {"key_straferight",&key_straferight, '.'},
+
+    {"key_altup",&key_altup, 'w'},
+    {"key_altdown",&key_altdown, 's'},
+    {"key_altstrafeleft",&key_altstrafeleft, 'a'},
+    {"key_altstraferight",&key_altstraferight, 'd'},
 
     {"key_fire",&key_fire, KEY_RCTRL},
     {"key_use",&key_use, ' '},

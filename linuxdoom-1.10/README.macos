@@ -37,11 +37,13 @@ current directory, and in ~/Library/Application Support/DOOM.
 Controls
 --------
 
+    W, S                    move forward and backward
+    A, D                    step sideways
     Arrow keys              move and turn
     F or Control            fire
     Space                   open doors, use switches
     Shift                   run
-    Option + arrows, , .    step sideways
+    Option + arrows, , .    also step sideways
     1 - 7                   choose a weapon
     Tab                     map
     Escape                  menu

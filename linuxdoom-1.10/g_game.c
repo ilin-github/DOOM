@@ -151,6 +151,12 @@ int		key_up;
 int		key_down; 
 int             key_strafeleft;
 int		key_straferight; 
+
+// second set of movement keys, W A S D by default
+int		key_altup;
+int		key_altdown;
+int		key_altstrafeleft;
+int		key_altstraferight;
 int             key_fire;
 int		key_use;
 int		key_strafe;
@@ -304,12 +310,12 @@ void G_BuildTiccmd (ticcmd_t* cmd)
 	    cmd->angleturn += angleturn[tspeed]; 
     } 
  
-    if (gamekeydown[key_up]) 
+    if (gamekeydown[key_up] || gamekeydown[key_altup]) 
     {
 	// fprintf(stderr, "up\n");
 	forward += forwardmove[speed]; 
     }
-    if (gamekeydown[key_down]) 
+    if (gamekeydown[key_down] || gamekeydown[key_altdown]) 
     {
 	// fprintf(stderr, "down\n");
 	forward -= forwardmove[speed]; 
@@ -318,9 +324,9 @@ void G_BuildTiccmd (ticcmd_t* cmd)
 	forward += forwardmove[speed]; 
     if (joyymove > 0) 
 	forward -= forwardmove[speed]; 
-    if (gamekeydown[key_straferight]) 
+    if (gamekeydown[key_straferight] || gamekeydown[key_altstraferight]) 
 	side += sidemove[speed]; 
-    if (gamekeydown[key_strafeleft]) 
+    if (gamekeydown[key_strafeleft] || gamekeydown[key_altstrafeleft]) 
 	side -= sidemove[speed];
     
     // buttons
