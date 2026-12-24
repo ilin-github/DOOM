@@ -71,6 +71,8 @@ extern int		loopcount;
 
 #define MAXLIGHTSCALE		48
 #define LIGHTSCALESHIFT		12
+// index into scalelight for a wall or sprite scale
+#define LIGHTSCALE(scale)	((scale)/HIRES>>LIGHTSCALESHIFT)
 #define MAXLIGHTZ	       128
 #define LIGHTZSHIFT		20
 
@@ -85,6 +87,12 @@ extern lighttable_t*	fixedcolormap;
 // Number of diminishing brightness levels.
 // There a 0-31, i.e. 32 LUT in the COLORMAP lump.
 #define NUMCOLORMAPS		32
+
+// How much brighter than the original the levels are:
+//  0 is no change, MAXBRIGHTNESS leaves no darkness at all.
+#define MAXBRIGHTNESS		10
+
+extern int		worldbrightness;
 
 
 // Blocky/low detail mode.

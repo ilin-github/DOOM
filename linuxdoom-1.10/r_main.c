@@ -44,7 +44,7 @@ static const char rcsid[] = "$Id: r_main.c,v 1.5 1997/02/03 22:45:12 b1 Exp $";
 
 
 
-// Fineangles in the SCREENWIDTH wide window.
+// Fineangles in the view window.
 #define FIELDOFVIEW		2048	
 
 
@@ -100,7 +100,7 @@ int			viewangletox[FINEANGLES/2];
 // The xtoviewangleangle[] table maps a screen pixel
 // to the lowest viewangle that maps back to x ranges
 // from clipangle to -clipangle.
-angle_t			xtoviewangle[SCREENWIDTH+1];
+angle_t			xtoviewangle[FRAMEWIDTH+1];
 
 
 // UNUSED.
@@ -450,6 +450,8 @@ void R_InitPointToAngle (void)
 //  at the given angle.
 // rw_distance must be calculated first.
 //
+#define MAXSCALE		(64*HIRES*FRACUNIT)
+
 fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
 {
     fixed_t		scale;
@@ -490,13 +492,13 @@ fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
     {
 	scale = FixedDiv (num, den);
 
-	if (scale > 64*FRACUNIT)
-	    scale = 64*FRACUNIT;
+	if (scale > MAXSCALE)
+	    scale = MAXSCALE;
 	else if (scale < 256)
 	    scale = 256;
     }
     else
-	scale = 64*FRACUNIT;
+	scale = MAXSCALE;
 	
     return scale;
 }
@@ -553,7 +555,7 @@ void R_InitTextureMapping (void)
     //  after the view angle.
     //
     // Calc focallength
-    //  so FIELDOFVIEW angles covers SCREENWIDTH.
+    //  so FIELDOFVIEW angles covers the view.
     focallength = FixedDiv (centerxfrac,
 			    finetangent[FINEANGLES/4+FIELDOFVIEW/2] );
 	
@@ -605,6 +607,24 @@ void R_InitTextureMapping (void)
 
 
 //
+// R_Brighten
+// Takes away part of the darkness of a light level, 0 is full bright.
+// All levels keep their order, so dark rooms are still darker than others.
+//
+int		worldbrightness;
+
+static int R_Brighten (int level)
+{
+    if (worldbrightness < 0)
+	worldbrightness = 0;
+    else if (worldbrightness > MAXBRIGHTNESS)
+	worldbrightness = MAXBRIGHTNESS;
+
+    return level*(MAXBRIGHTNESS-worldbrightness)/MAXBRIGHTNESS;
+}
+
+
+//
 // R_InitLightTables
 // Only inits the zlight table,
 //  because the scalelight table changes with view size.
@@ -636,7 +656,7 @@ void R_InitLightTables (void)
 	    if (level >= NUMCOLORMAPS)
 		level = NUMCOLORMAPS-1;
 
-	    zlight[i][j] = colormaps + level*256;
+	    zlight[i][j] = colormaps + R_Brighten (level)*256;
 	}
     }
 }
@@ -681,13 +701,13 @@ void R_ExecuteSetViewSize (void)
 
     if (setblocks == 11)
     {
-	scaledviewwidth = SCREENWIDTH;
-	viewheight = SCREENHEIGHT;
+	scaledviewwidth = FRAMEWIDTH;
+	viewheight = FRAMEHEIGHT;
     }
     else
     {
-	scaledviewwidth = setblocks*32;
-	viewheight = (setblocks*168/10)&~7;
+	scaledviewwidth = setblocks*32*HIRES;
+	viewheight = ((setblocks*168/10)&~7)*HIRES;
     }
     
     detailshift = setdetail;
@@ -747,7 +767,7 @@ void R_ExecuteSetViewSize (void)
 	startmap = ((LIGHTLEVELS-1-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
 	for (j=0 ; j<MAXLIGHTSCALE ; j++)
 	{
-	    level = startmap - j*SCREENWIDTH/(viewwidth<<detailshift)/DISTMAP;
+	    level = startmap - j*FRAMEWIDTH/(viewwidth<<detailshift)/DISTMAP;
 	    
 	    if (level < 0)
 		level = 0;
@@ -755,7 +775,7 @@ void R_ExecuteSetViewSize (void)
 	    if (level >= NUMCOLORMAPS)
 		level = NUMCOLORMAPS-1;
 
-	    scalelight[i][j] = colormaps + level*256;
+	    scalelight[i][j] = colormaps + R_Brighten (level)*256;
 	}
     }
 }

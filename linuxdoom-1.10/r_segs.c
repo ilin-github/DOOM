@@ -78,16 +78,17 @@ int		worldbottom;
 int		worldhigh;
 int		worldlow;
 
-fixed_t		pixhigh;
-fixed_t		pixlow;
-fixed_t		pixhighstep;
-fixed_t		pixlowstep;
+// Screen coordinates of the wall edges, with HEIGHTBITS of fraction.
+int64_t		pixhigh;
+int64_t		pixlow;
+int64_t		pixhighstep;
+int64_t		pixlowstep;
 
-fixed_t		topfrac;
-fixed_t		topstep;
+int64_t		topfrac;
+int64_t		topstep;
 
-fixed_t		bottomfrac;
-fixed_t		bottomstep;
+int64_t		bottomfrac;
+int64_t		bottomstep;
 
 
 lighttable_t**	walllights;
@@ -166,7 +167,7 @@ R_RenderMaskedSegRange
 	{
 	    if (!fixedcolormap)
 	    {
-		index = spryscale>>LIGHTSCALESHIFT;
+		index = LIGHTSCALE(spryscale);
 
 		if (index >=  MAXLIGHTSCALE )
 		    index = MAXLIGHTSCALE-1;
@@ -174,7 +175,8 @@ R_RenderMaskedSegRange
 		dc_colormap = walllights[index];
 	    }
 			
-	    sprtopscreen = centeryfrac - FixedMul(dc_texturemid, spryscale);
+	    sprtopscreen = centeryfrac
+		- (((int64_t)dc_texturemid*spryscale)>>FRACBITS);
 	    dc_iscale = 0xffffffffu / (unsigned)spryscale;
 	    
 	    // draw the texture
@@ -202,6 +204,7 @@ R_RenderMaskedSegRange
 //
 #define HEIGHTBITS		12
 #define HEIGHTUNIT		(1<<HEIGHTBITS)
+#define WALLSCALE(height,scale)	(((int64_t)(height)*(scale))>>FRACBITS)
 
 void R_RenderSegLoop (void)
 {
@@ -268,7 +271,7 @@ void R_RenderSegLoop (void)
 	    texturecolumn = rw_offset-FixedMul(finetangent[angle],rw_distance);
 	    texturecolumn >>= FRACBITS;
 	    // calculate lighting
-	    index = rw_scale>>LIGHTSCALESHIFT;
+	    index = LIGHTSCALE(rw_scale);
 
 	    if (index >=  MAXLIGHTSCALE )
 		index = MAXLIGHTSCALE-1;
@@ -682,11 +685,11 @@ R_StoreWallRange
     worldtop >>= 4;
     worldbottom >>= 4;
 	
-    topstep = -FixedMul (rw_scalestep, worldtop);
-    topfrac = (centeryfrac>>4) - FixedMul (worldtop, rw_scale);
+    topstep = -WALLSCALE (worldtop, rw_scalestep);
+    topfrac = (centeryfrac>>4) - WALLSCALE (worldtop, rw_scale);
 
-    bottomstep = -FixedMul (rw_scalestep,worldbottom);
-    bottomfrac = (centeryfrac>>4) - FixedMul (worldbottom, rw_scale);
+    bottomstep = -WALLSCALE (worldbottom, rw_scalestep);
+    bottomfrac = (centeryfrac>>4) - WALLSCALE (worldbottom, rw_scale);
 	
     if (backsector)
     {	
@@ -695,14 +698,14 @@ R_StoreWallRange
 
 	if (worldhigh < worldtop)
 	{
-	    pixhigh = (centeryfrac>>4) - FixedMul (worldhigh, rw_scale);
-	    pixhighstep = -FixedMul (rw_scalestep,worldhigh);
+	    pixhigh = (centeryfrac>>4) - WALLSCALE (worldhigh, rw_scale);
+	    pixhighstep = -WALLSCALE (worldhigh, rw_scalestep);
 	}
 	
 	if (worldlow > worldbottom)
 	{
-	    pixlow = (centeryfrac>>4) - FixedMul (worldlow, rw_scale);
-	    pixlowstep = -FixedMul (rw_scalestep,worldlow);
+	    pixlow = (centeryfrac>>4) - WALLSCALE (worldlow, rw_scale);
+	    pixlowstep = -WALLSCALE (worldlow, rw_scalestep);
 	}
     }
     

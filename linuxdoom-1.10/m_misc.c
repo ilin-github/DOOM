@@ -206,6 +206,8 @@ extern int	detailLevel;
 
 extern int	screenblocks;
 
+extern int	worldbrightness;
+
 extern int	showMessages;
 
 // machine-independent sound params
@@ -271,6 +273,7 @@ default_t	defaults[] =
 
 
     {"usegamma",&usegamma, 0},
+    {"world_brightness",&worldbrightness, 5},
 
     {"chatmacro0", NULL, 0, &chat_macros[0], HUSTR_CHATMACRO0 },
     {"chatmacro1", NULL, 0, &chat_macros[1], HUSTR_CHATMACRO1 },
@@ -515,7 +518,7 @@ void M_ScreenShot (void)
     
     // save the pcx file
     WritePCXfile (lbmname, linear,
-		  SCREENWIDTH, SCREENHEIGHT,
+		  FRAMEWIDTH, FRAMEHEIGHT,
 		  W_CacheLumpName ("PLAYPAL",PU_CACHE));
 	
     players[consoleplayer].message = "screen shot";

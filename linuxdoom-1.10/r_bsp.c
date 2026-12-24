@@ -85,7 +85,9 @@ typedef	struct
 } cliprange_t;
 
 
-#define MAXSEGS		32
+// Ranges do not touch, so there is at most one for every two columns,
+//  plus one off each side.
+#define MAXSEGS		(FRAMEWIDTH/2+3)
 
 // newend is one past the last valid seg
 cliprange_t*	newend;

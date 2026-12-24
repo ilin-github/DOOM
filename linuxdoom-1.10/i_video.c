@@ -39,13 +39,20 @@ rcsid[] = "$Id: i_x.c,v 1.6 1997/02/03 22:45:10 b1 Exp $";
 
 #include "doomdef.h"
 
-// The frame buffer is 320x200, but was always displayed on a 4:3 screen,
+// The original frame buffer is 320x200, but was always displayed on a 4:3 screen,
 //  so its pixels are taller than they are wide.
 #define DISPLAYHEIGHT		(SCREENWIDTH*3/4)
+
+// Enough for a 5K display.
+#define MAXUPSCALE		4
 
 static SDL_Window*	window;
 static SDL_Renderer*	renderer;
 static SDL_Texture*	texture;
+
+// The picture enlarged by a whole number, NULL if not in use.
+static SDL_Texture*	upscaled;
+static int		upscale;
 
 static Uint32		colors[256];
 
@@ -153,6 +160,8 @@ static void UpdateMouseGrab (void)
 
 void I_ShutdownGraphics (void)
 {
+    if (upscaled)
+	SDL_DestroyTexture (upscaled);
     if (texture)
 	SDL_DestroyTexture (texture);
     if (renderer)
@@ -160,6 +169,7 @@ void I_ShutdownGraphics (void)
     if (window)
 	SDL_DestroyWindow (window);
 
+    upscaled = NULL;
     texture = NULL;
     renderer = NULL;
     window = NULL;
@@ -277,11 +287,71 @@ void I_UpdateNoBlit (void)
 }
 
 //
+// UpdateUpscale
+// The window is hardly ever a whole multiple of the frame buffer. Scaling
+//  to it directly gives either pixels of uneven size or a blurred picture.
+// So first enlarge to a multiple that covers the window, with sharp pixels,
+//  and then smoothly shrink that to the size of the window.
+//
+static void UpdateUpscale (void)
+{
+    SDL_RendererInfo	info;
+    int			width;
+    int			height;
+    int			scale;
+
+    if (SDL_GetRendererOutputSize (renderer, &width, &height) < 0)
+	return;
+
+    // the part of the window that shows the picture
+    if (width*DISPLAYHEIGHT > height*SCREENWIDTH)
+	width = height*SCREENWIDTH/DISPLAYHEIGHT;
+    else
+	height = width*DISPLAYHEIGHT/SCREENWIDTH;
+
+    scale = 1;
+    while (scale < MAXUPSCALE
+	   && (FRAMEWIDTH*scale < width || FRAMEHEIGHT*scale < height))
+	scale++;
+
+    if (SDL_GetRendererInfo (renderer, &info) == 0)
+	while (scale > 1
+	       && ((info.max_texture_width
+		    && FRAMEWIDTH*scale > info.max_texture_width)
+		   || (info.max_texture_height
+		       && FRAMEHEIGHT*scale > info.max_texture_height)))
+	    scale--;
+
+    if (scale == upscale)
+	return;
+    upscale = scale;
+
+    if (upscaled)
+	SDL_DestroyTexture (upscaled);
+    upscaled = NULL;
+
+    // Without this texture the picture is only a bit less sharp.
+    if (scale > 1 && SDL_RenderTargetSupported (renderer))
+	upscaled = SDL_CreateTexture (renderer,
+				      SDL_PIXELFORMAT_ARGB8888,
+				      SDL_TEXTUREACCESS_TARGET,
+				      FRAMEWIDTH*scale, FRAMEHEIGHT*scale);
+
+    SDL_SetTextureScaleMode (texture, upscaled
+			     ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+    if (upscaled)
+	SDL_SetTextureScaleMode (upscaled, SDL_ScaleModeLinear);
+}
+
+
+//
 // I_FinishUpdate
 //
 void I_FinishUpdate (void)
 {
     static int	lasttic;
+    static byte	white = 0xff;
+    static byte	black = 0x0;
     int		tics;
     int		i;
     int		x;
@@ -300,26 +370,35 @@ void I_FinishUpdate (void)
 	if (tics > 20) tics = 20;
 
 	for (i=0 ; i<tics*2 ; i+=2)
-	    screens[0][ (SCREENHEIGHT-1)*SCREENWIDTH + i] = 0xff;
+	    V_DrawBlock (i, SCREENHEIGHT-1, 0, 1, 1, &white);
 	for ( ; i<20*2 ; i+=2)
-	    screens[0][ (SCREENHEIGHT-1)*SCREENWIDTH + i] = 0x0;
+	    V_DrawBlock (i, SCREENHEIGHT-1, 0, 1, 1, &black);
     }
 
     if (SDL_LockTexture (texture, NULL, &pixels, &pitch) < 0)
 	I_Error ("SDL_LockTexture: %s", SDL_GetError ());
 
     src = screens[0];
-    for (y=0 ; y<SCREENHEIGHT ; y++)
+    for (y=0 ; y<FRAMEHEIGHT ; y++)
     {
 	dest = (Uint32 *)((byte *)pixels + y*pitch);
-	for (x=0 ; x<SCREENWIDTH ; x++)
+	for (x=0 ; x<FRAMEWIDTH ; x++)
 	    *dest++ = colors[*src++];
     }
 
     SDL_UnlockTexture (texture);
 
+    UpdateUpscale ();
+
+    if (upscaled)
+    {
+	SDL_SetRenderTarget (renderer, upscaled);
+	SDL_RenderCopy (renderer, texture, NULL, NULL);
+	SDL_SetRenderTarget (renderer, NULL);
+    }
+
     SDL_RenderClear (renderer);
-    SDL_RenderCopy (renderer, texture, NULL, NULL);
+    SDL_RenderCopy (renderer, upscaled ? upscaled : texture, NULL, NULL);
     SDL_RenderPresent (renderer);
 }
 
@@ -329,7 +408,7 @@ void I_FinishUpdate (void)
 //
 void I_ReadScreen (byte* scr)
 {
-    memcpy (scr, screens[0], SCREENWIDTH*SCREENHEIGHT);
+    memcpy (scr, screens[0], FRAMEWIDTH*FRAMEHEIGHT);
 }
 
 
@@ -404,7 +483,8 @@ void I_InitGraphics (void)
     texture = SDL_CreateTexture (renderer,
 				 SDL_PIXELFORMAT_ARGB8888,
 				 SDL_TEXTUREACCESS_STREAMING,
-				 SCREENWIDTH, SCREENHEIGHT);
+				 FRAMEWIDTH, FRAMEHEIGHT);
     if (!texture)
 	I_Error ("Could not create texture: %s", SDL_GetError ());
+    SDL_SetTextureScaleMode (texture, SDL_ScaleModeLinear);
 }
