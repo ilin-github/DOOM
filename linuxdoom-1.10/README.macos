@@ -49,6 +49,10 @@ Controls
     Escape                  menu
     Mouse                   turn and move, left button fires
 
+Some doors with a colored frame do not open by themselves, even with the
+key: a switch elsewhere in the level opens them. Use such a door and the
+game says which switch it needs.
+
 macOS uses Control with the arrow keys to switch desktops, so prefer F
 while you move. On a laptop, hold fn for the F1 - F12 keys.
 

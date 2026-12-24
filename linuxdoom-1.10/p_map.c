@@ -1102,6 +1102,7 @@ boolean	PTR_UseTraverse (intercept_t* in)
 	if (openrange <= 0)
 	{
 	    S_StartSound (usething, sfx_noway);
+	    P_KeySwitchHint (in->d.line, usething);
 	    
 	    // can't use through a wall
 	    return false;	

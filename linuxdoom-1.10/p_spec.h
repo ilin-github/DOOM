@@ -369,6 +369,11 @@ EV_VerticalDoor
 ( line_t*	line,
   mobj_t*	thing );
 
+void
+P_KeySwitchHint
+( line_t*	line,
+  mobj_t*	thing );
+
 int
 EV_DoDoor
 ( line_t*	line,

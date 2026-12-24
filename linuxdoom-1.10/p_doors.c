@@ -500,6 +500,75 @@ EV_VerticalDoor
 
 
 //
+// P_KeySwitchHint
+// The player used a closed door that has no action of its own.
+// If a locked switch elsewhere opens it, say which one:
+//  such doors have key colored frames, but ignore the key.
+//
+void
+P_KeySwitchHint
+( line_t*	line,
+  mobj_t*	thing )
+{
+    player_t*	player;
+    sector_t*	sec;
+    char*	message;
+    int		card;
+    int		i;
+
+    player = thing->player;
+
+    if (!player || !line->backsector)
+	return;
+
+    // the door is on the far side of the line
+    if (P_PointOnLineSide (thing->x, thing->y, line))
+	sec = line->frontsector;
+    else
+	sec = line->backsector;
+
+    if (!sec->tag || sec->ceilingheight > sec->floorheight)
+	return;
+
+    for (i=0 ; i<numlines ; i++)
+    {
+	if (lines[i].tag != sec->tag)
+	    continue;
+
+	switch(lines[i].special)
+	{
+	  case 99:	// Blue Lock
+	  case 133:
+	    message = PD_BLUES;
+	    card = it_bluecard;
+	    break;
+
+	  case 134:	// Red Lock
+	  case 135:
+	    message = PD_REDS;
+	    card = it_redcard;
+	    break;
+
+	  case 136:	// Yellow Lock
+	  case 137:
+	    message = PD_YELLOWS;
+	    card = it_yellowcard;
+	    break;
+
+	  default:
+	    continue;
+	}
+
+	player->message = message;
+
+	// with several switches, prefer one the player has the key for
+	if (player->cards[card] || player->cards[card+it_blueskull])
+	    return;
+    }
+}
+
+
+//
 // Spawn a door that closes after 30 seconds
 //
 void P_SpawnDoorCloseIn30 (sector_t* sec)
