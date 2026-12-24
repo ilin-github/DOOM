@@ -1,0 +1,75 @@
+DOOM on macOS
+=============
+
+The game uses SDL2 for its window, input and sound. It builds as a
+native 64-bit program with the Xcode command line tools and Homebrew:
+
+    xcode-select --install          (if you never did this before)
+    brew install sdl2
+    make
+
+This makes build/doom. The same steps work on Linux, where SDL2 comes from
+the package manager (libsdl2-dev on Debian and Ubuntu).
+
+
+Game data
+---------
+
+The levels, graphics and sounds are not part of the source code. You need
+a WAD file, any of these will do:
+
+  - doom.wad, doom2.wad, tnt.wad or plutonia.wad from a copy of the game
+    that you own, for example from Steam or GOG.
+  - doom1.wad, the shareware episode.
+  - Freedoom, a free replacement for the data of both games:
+
+        curl -LO https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip
+        unzip freedoom-0.13.0.zip
+
+Name the file on the command line:
+
+    ./build/doom -iwad freedoom-0.13.0/freedoom2.wad
+
+Without -iwad, the game looks for these names in $DOOMWADDIR, in the
+current directory, and in ~/Library/Application Support/DOOM.
+
+
+Controls
+--------
+
+    Arrow keys              move and turn
+    F or Control            fire
+    Space                   open doors, use switches
+    Shift                   run
+    Option + arrows, , .    step sideways
+    1 - 7                   choose a weapon
+    Tab                     map
+    Escape                  menu
+    Mouse                   turn and move, left button fires
+
+macOS uses Control with the arrow keys to switch desktops, so prefer F
+while you move. On a laptop, hold fn for the F1 - F12 keys.
+
+Settings, including the keys, are in ~/.doomrc. Set use_mouse to 0 there,
+or start with -nomouse, to play with the keyboard only. Savegames are
+written to the current directory.
+
+
+Options
+-------
+
+    -iwad <file>            the game data to use
+    -file <file> ...        add-on WADs
+    -fullscreen             start in full screen
+    -1 -2 -3 -4             window size, as a multiple of 320x240
+    -nomouse, -nosound
+    -warp <map>             start on a map (DOOM II)
+    -warp <episode> <map>   start on a map (DOOM)
+    -skill <1-5>
+
+
+Known limits
+------------
+
+There is no music, as in the original Linux release. Savegames are not
+compatible with those of other versions.

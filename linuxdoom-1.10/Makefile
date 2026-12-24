@@ -4,14 +4,23 @@
 #
 # $Log:$
 #
-CC=  gcc  # gcc or g++
+# Needs a C compiler and SDL2, see README.macos.
 
-CFLAGS=-g -Wall -DNORMALUNIX -DLINUX # -DUSEASM 
-LDFLAGS=-L/usr/X11R6/lib
-LIBS=-lXext -lX11 -lnsl -lm
+CC?=		cc
+
+SDL_CONFIG?=	sdl2-config
+SDL_CFLAGS:=	$(shell $(SDL_CONFIG) --cflags 2>/dev/null)
+SDL_LIBS:=	$(shell $(SDL_CONFIG) --libs 2>/dev/null)
+
+# The code relies on signed chars and on integers that wrap around,
+#  and it accesses the same memory through different types.
+CFLAGS?=	-g -O2
+DOOM_CFLAGS=	-std=gnu99 -Wall -Wno-unused -fsigned-char -fwrapv \
+		-fno-strict-aliasing -DNORMALUNIX $(SDL_CFLAGS)
+LIBS=		$(SDL_LIBS) -lm
 
 # subdirectory for objects
-O=linux
+O=build
 
 # not too sophisticated dependency
 OBJS=				\
@@ -77,19 +86,21 @@ OBJS=				\
 		$(O)/info.o				\
 		$(O)/sounds.o
 
-all:	 $(O)/linuxxdoom
+all:	 $(O)/doom
 
 clean:
-	rm -f *.o *~ *.flc
-	rm -f linux/*
+	rm -rf $(O)
 
-$(O)/linuxxdoom:	$(OBJS) $(O)/i_main.o
-	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJS) $(O)/i_main.o \
-	-o $(O)/linuxxdoom $(LIBS)
+$(O)/doom:	$(OBJS) $(O)/i_main.o
+	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJS) $(O)/i_main.o -o $@ $(LIBS)
 
-$(O)/%.o:	%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+$(O)/%.o:	%.c $(wildcard *.h) Makefile | $(O)
+	$(CC) $(CFLAGS) $(DOOM_CFLAGS) -c $< -o $@
 
-#############################################################
-#
-#############################################################
+$(O):
+ifeq ($(SDL_LIBS),)
+	$(error SDL2 not found. On macOS, install it with: brew install sdl2)
+endif
+	mkdir -p $(O)
+
+.PHONY:	all clean

@@ -71,7 +71,6 @@ rcsid[] = "$Id: g_game.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 #include "g_game.h"
 
 
-#define SAVEGAMESIZE	0x2c000
 #define SAVESTRINGSIZE	24
 
 
@@ -328,6 +327,10 @@ void G_BuildTiccmd (ticcmd_t* cmd)
     cmd->chatchar = HU_dequeueChatChar(); 
  
     if (gamekeydown[key_fire] || mousebuttons[mousebfire] 
+#ifdef __APPLE__
+	// Control with an arrow key switches desktops on a Mac.
+	|| gamekeydown['f']
+#endif
 	|| joybuttons[joybfire]) 
 	cmd->buttons |= BT_ATTACK; 
  
@@ -492,8 +495,8 @@ void G_DoLoadLevel (void)
     joyxmove = joyymove = 0; 
     mousex = mousey = 0; 
     sendpause = sendsave = paused = false; 
-    memset (mousebuttons, 0, sizeof(mousebuttons)); 
-    memset (joybuttons, 0, sizeof(joybuttons)); 
+    memset (mousearray, 0, sizeof(mousearray)); 
+    memset (joyarray, 0, sizeof(joyarray)); 
 } 
  
  
@@ -1213,7 +1216,7 @@ void G_DoLoadGame (void)
     // skip the description field 
     memset (vcheck,0,sizeof(vcheck)); 
     sprintf (vcheck,"version %i",VERSION); 
-    if (strcmp (save_p, vcheck)) 
+    if (strcmp ((char *)save_p, vcheck)) 
 	return;				// bad version 
     save_p += VERSIONSIZE; 
 			 
@@ -1267,12 +1270,37 @@ G_SaveGame
     sendsave = true; 
 } 
  
+//
+// G_MaxSaveSize
+// Upper bound for the size of a savegame of the current level.
+//
+static int G_MaxSaveSize (void)
+{
+    thinker_t*	th;
+    int		size;
+
+    // description, version, times, markers
+    size = 1024;
+    size += MAXPLAYERS*(sizeof(player_t)+sizeof(void *));
+
+    // see P_ArchiveWorld
+    size += numsectors*7*sizeof(short);
+    size += numlines*(3+2*5)*sizeof(short);
+
+    // a mobj_t is the largest of all thinkers
+    for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
+	size += 1+sizeof(mobj_t)+sizeof(void *);
+
+    return size;
+}
+
 void G_DoSaveGame (void) 
 { 
     char	name[100]; 
     char	name2[VERSIONSIZE]; 
     char*	description; 
     int		length; 
+    int		savesize;
     int		i; 
 	
     if (M_CheckParm("-cdrom"))
@@ -1281,7 +1309,10 @@ void G_DoSaveGame (void)
 	sprintf (name,SAVEGAMENAME"%d.dsg",savegameslot); 
     description = savedescription; 
 	 
-    save_p = savebuffer = screens[1]+0x4000; 
+    savesize = G_MaxSaveSize ();
+    save_p = savebuffer = malloc (savesize);
+    if (!savebuffer)
+	I_Error ("Couldn't allocate savegame buffer");
 	 
     memcpy (save_p, description, SAVESTRINGSIZE); 
     save_p += SAVESTRINGSIZE; 
@@ -1307,9 +1338,11 @@ void G_DoSaveGame (void)
     *save_p++ = 0x1d;		// consistancy marker 
 	 
     length = save_p - savebuffer; 
-    if (length > SAVEGAMESIZE) 
+    if (length > savesize) 
 	I_Error ("Savegame buffer overrun"); 
     M_WriteFile (name, savebuffer, length); 
+    free (savebuffer);
+    savebuffer = NULL;
     gameaction = ga_nothing; 
     savedescription[0] = 0;		 
 	 
@@ -1582,11 +1615,15 @@ void G_DeferedPlayDemo (char* name)
 void G_DoPlayDemo (void) 
 { 
     skill_t skill; 
+    int demoversion;
     int             i, episode, map; 
 	 
     gameaction = ga_nothing; 
     demobuffer = demo_p = W_CacheLumpName (defdemoname, PU_STATIC); 
-    if ( *demo_p++ != VERSION)
+    // The demos in the retail WADs were recorded with 1.9,
+    //  which plays the same as this version.
+    demoversion = *demo_p++;
+    if ( demoversion != VERSION && demoversion != 109)
     {
       fprintf( stderr, "Demo is from a different game version!\n");
       gameaction = ga_nothing;

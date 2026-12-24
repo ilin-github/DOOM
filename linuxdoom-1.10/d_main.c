@@ -48,6 +48,7 @@ static const char rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 #include "sounds.h"
 
 
+#include "m_swap.h"
 #include "z_zone.h"
 #include "w_wad.h"
 #include "s_sound.h"
@@ -150,7 +151,7 @@ int 		eventtail;
 void D_PostEvent (event_t* ev)
 {
     events[eventhead] = *ev;
-    eventhead = (++eventhead)&(MAXEVENTS-1);
+    eventhead = (eventhead+1)&(MAXEVENTS-1);
 }
 
 
@@ -167,7 +168,7 @@ void D_ProcessEvents (void)
 	 && (W_CheckNumForName("map01")<0) )
       return;
 	
-    for ( ; eventtail != eventhead ; eventtail = (++eventtail)&(MAXEVENTS-1) )
+    for ( ; eventtail != eventhead ; eventtail = (eventtail+1)&(MAXEVENTS-1) )
     {
 	ev = &events[eventtail];
 	if (M_Responder (ev))
@@ -334,6 +335,8 @@ void D_Display (void)
 	{
 	    nowtime = I_GetTime ();
 	    tics = nowtime - wipestart;
+	    if (!tics)
+		I_Sleep (1);
 	} while (!tics);
 	wipestart = nowtime;
 	done = wipe_ScreenWipe(wipe_Melt
@@ -394,15 +397,11 @@ void D_DoomLoop (void)
 	// Update display, next frame, with current state.
 	D_Display ();
 
-#ifndef SNDSERV
 	// Sound mixing for the buffer is snychronous.
 	I_UpdateSound();
-#endif	
-	// Synchronous sound output is explicitly called.
-#ifndef SNDINTR
+
 	// Update sound output.
 	I_SubmitSound();
-#endif
     }
 }
 
@@ -555,64 +554,102 @@ void D_AddFile (char *file)
 }
 
 //
+// IdentifyIWAD
+// Finds out which game an IWAD holds by looking for its maps,
+// as the name does not tell: Ultimate DOOM also comes as doom.wad.
+//
+static GameMode_t IdentifyIWAD (char* filename)
+{
+    FILE*	f;
+    wadinfo_t	header;
+    filelump_t	lump;
+    int		i;
+    GameMode_t	mode;
+
+    f = fopen (filename, "rb");
+    if (!f)
+	I_Error ("Couldn't open %s", filename);
+
+    if (fread (&header, sizeof(header), 1, f) != 1
+	|| strncmp (header.identification, "IWAD", 4))
+	I_Error ("%s is not an IWAD", filename);
+
+    mode = shareware;
+    fseek (f, LONG(header.infotableofs), SEEK_SET);
+
+    for (i=0 ; i<LONG(header.numlumps) ; i++)
+    {
+	if (fread (&lump, sizeof(lump), 1, f) != 1)
+	    break;
+
+	if (!strncasecmp (lump.name, "MAP01", 8))
+	    mode = commercial;
+	else if (!strncasecmp (lump.name, "E4M1", 8))
+	    mode = retail;
+	else if (!strncasecmp (lump.name, "E3M1", 8) && mode == shareware)
+	    mode = registered;
+    }
+
+    fclose (f);
+    return mode;
+}
+
+
+//
+// FindIWAD
+// Looks for the IWADs we know in a directory.
+//
+static char* FindIWAD (char* dir)
+{
+    static char*	names[] =
+    {
+	"doom2f.wad", "doom2.wad", "plutonia.wad", "tnt.wad",
+	"doomu.wad", "doom.wad", "doom1.wad",
+	"freedoom2.wad", "freedoom1.wad", NULL
+    };
+
+    char*	path;
+    int		i;
+
+    for (i=0 ; names[i] ; i++)
+    {
+	path = malloc (strlen(dir)+1+strlen(names[i])+1);
+	sprintf (path, "%s/%s", dir, names[i]);
+	if (!access (path, R_OK))
+	{
+	    // C'est ridicule!
+	    // Let's handle languages in config files, okay?
+	    if (i == 0)
+	    {
+		language = french;
+		printf ("French version\n");
+	    }
+	    return path;
+	}
+	free (path);
+    }
+
+    return NULL;
+}
+
+
+//
 // IdentifyVersion
-// Checks availability of IWAD files by name,
-// to determine whether registered/commercial features
+// Finds the IWAD, and determines from its contents
+// whether registered/commercial features
 // should be executed (notably loading PWAD's).
 //
 void IdentifyVersion (void)
 {
-
-    char*	doom1wad;
-    char*	doomwad;
-    char*	doomuwad;
-    char*	doom2wad;
-
-    char*	doom2fwad;
-    char*	plutoniawad;
-    char*	tntwad;
-
-#ifdef NORMALUNIX
-    char *home;
-    char *doomwaddir;
-    doomwaddir = getenv("DOOMWADDIR");
-    if (!doomwaddir)
-	doomwaddir = ".";
-
-    // Commercial.
-    doom2wad = malloc(strlen(doomwaddir)+1+9+1);
-    sprintf(doom2wad, "%s/doom2.wad", doomwaddir);
-
-    // Retail.
-    doomuwad = malloc(strlen(doomwaddir)+1+8+1);
-    sprintf(doomuwad, "%s/doomu.wad", doomwaddir);
-    
-    // Registered.
-    doomwad = malloc(strlen(doomwaddir)+1+8+1);
-    sprintf(doomwad, "%s/doom.wad", doomwaddir);
-    
-    // Shareware.
-    doom1wad = malloc(strlen(doomwaddir)+1+9+1);
-    sprintf(doom1wad, "%s/doom1.wad", doomwaddir);
-
-     // Bug, dear Shawn.
-    // Insufficient malloc, caused spurious realloc errors.
-    plutoniawad = malloc(strlen(doomwaddir)+1+/*9*/12+1);
-    sprintf(plutoniawad, "%s/plutonia.wad", doomwaddir);
-
-    tntwad = malloc(strlen(doomwaddir)+1+9+1);
-    sprintf(tntwad, "%s/tnt.wad", doomwaddir);
-
-
-    // French stuff.
-    doom2fwad = malloc(strlen(doomwaddir)+1+10+1);
-    sprintf(doom2fwad, "%s/doom2f.wad", doomwaddir);
+    char*	home;
+    char*	doomwaddir;
+    char*	iwad;
+    int		p;
 
     home = getenv("HOME");
     if (!home)
       I_Error("Please set $HOME to your home directory");
     sprintf(basedefault, "%s/.doomrc", home);
-#endif
 
     if (M_CheckParm ("-shdev"))
     {
@@ -655,65 +692,44 @@ void IdentifyVersion (void)
 	return;
     }
 
-    if ( !access (doom2fwad,R_OK) )
+    iwad = NULL;
+    p = M_CheckParm ("-iwad");
+    if (p && p < myargc-1)
+	iwad = myargv[p+1];
+
+    doomwaddir = getenv("DOOMWADDIR");
+    if (!iwad && doomwaddir)
+	iwad = FindIWAD (doomwaddir);
+
+    if (!iwad)
+	iwad = FindIWAD (".");
+
+#ifdef __APPLE__
+    if (!iwad)
     {
-	gamemode = commercial;
-	// C'est ridicule!
-	// Let's handle languages in config files, okay?
-	language = french;
-	printf("French version\n");
-	D_AddFile (doom2fwad);
+	char	dir[1024];
+
+	snprintf (dir, sizeof(dir),
+		  "%s/Library/Application Support/DOOM", home);
+	iwad = FindIWAD (dir);
+    }
+#endif
+
+    if (iwad)
+    {
+	gamemode = IdentifyIWAD (iwad);
+	D_AddFile (iwad);
 	return;
     }
 
-    if ( !access (doom2wad,R_OK) )
-    {
-	gamemode = commercial;
-	D_AddFile (doom2wad);
-	return;
-    }
-
-    if ( !access (plutoniawad, R_OK ) )
-    {
-      gamemode = commercial;
-      D_AddFile (plutoniawad);
-      return;
-    }
-
-    if ( !access ( tntwad, R_OK ) )
-    {
-      gamemode = commercial;
-      D_AddFile (tntwad);
-      return;
-    }
-
-    if ( !access (doomuwad,R_OK) )
-    {
-      gamemode = retail;
-      D_AddFile (doomuwad);
-      return;
-    }
-
-    if ( !access (doomwad,R_OK) )
-    {
-      gamemode = registered;
-      D_AddFile (doomwad);
-      return;
-    }
-
-    if ( !access (doom1wad,R_OK) )
-    {
-      gamemode = shareware;
-      D_AddFile (doom1wad);
-      return;
-    }
+    // Let's see what the PWAD contains.
+    if (!M_CheckParm ("-file"))
+	I_Error ("No game data found. Put a WAD file, such as doom.wad or\n"
+		 "doom2.wad, in this directory or in $DOOMWADDIR, or name one\n"
+		 "with -iwad. See README.macos for where to get one.");
 
     printf("Game mode indeterminate.\n");
     gamemode = indetermined;
-
-    // We don't abort. Let's see what the PWAD contains.
-    //exit(1);
-    //I_Error ("Game mode indeterminate\n");
 }
 
 //
