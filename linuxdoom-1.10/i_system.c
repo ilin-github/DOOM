@@ -48,7 +48,8 @@ rcsid[] = "$Id: m_bbox.c,v 1.1 1997/02/03 22:45:10 b1 Exp $";
 
 
 
-int	mb_used = 6;
+// Pointers are 8 bytes and WADs have grown, 6MB does not do anymore.
+int	mb_used = 32;
 
 
 void
@@ -123,6 +124,11 @@ void I_Quit (void)
     exit(0);
 }
 
+void I_Sleep(int ms)
+{
+    usleep (ms*1000);
+}
+
 void I_WaitVBL(int count)
 {
 #ifdef SGI
@@ -177,6 +183,7 @@ void I_Error (char *error, ...)
 	G_CheckDemoStatus();
 
     D_QuitNetGame ();
+    I_ShutdownSound();
     I_ShutdownGraphics();
     
     exit(-1);

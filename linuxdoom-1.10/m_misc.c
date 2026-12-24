@@ -177,6 +177,11 @@ extern int	key_down;
 extern int	key_strafeleft;
 extern int	key_straferight;
 
+extern int	key_altup;
+extern int	key_altdown;
+extern int	key_altstrafeleft;
+extern int	key_altstraferight;
+
 extern int	key_fire;
 extern int	key_use;
 extern int	key_strafe;
@@ -207,17 +212,6 @@ extern int	showMessages;
 extern	int	numChannels;
 
 
-// UNIX hack, to be removed.
-#ifdef SNDSERV
-extern char*	sndserver_filename;
-extern int	mb_used;
-#endif
-
-#ifdef LINUX
-char*		mousetype;
-char*		mousedev;
-#endif
-
 extern char*	chat_macros[];
 
 
@@ -227,8 +221,8 @@ typedef struct
     char*	name;
     int*	location;
     int		defaultvalue;
-    int		scantranslate;		// PC scan code hack
-    int		untranslated;		// lousy hack
+    char**	strlocation;		// for strings, location is NULL
+    char*	defaultstring;
 } default_t;
 
 default_t	defaults[] =
@@ -247,22 +241,15 @@ default_t	defaults[] =
     {"key_strafeleft",&key_strafeleft, ','},
     {"key_straferight",&key_straferight, '.'},
 
+    {"key_altup",&key_altup, 'w'},
+    {"key_altdown",&key_altdown, 's'},
+    {"key_altstrafeleft",&key_altstrafeleft, 'a'},
+    {"key_altstraferight",&key_altstraferight, 'd'},
+
     {"key_fire",&key_fire, KEY_RCTRL},
     {"key_use",&key_use, ' '},
     {"key_strafe",&key_strafe, KEY_RALT},
     {"key_speed",&key_speed, KEY_RSHIFT},
-
-// UNIX hack, to be removed. 
-#ifdef SNDSERV
-    {"sndserver", (int *) &sndserver_filename, (int) "sndserver"},
-    {"mb_used", &mb_used, 2},
-#endif
-    
-#endif
-
-#ifdef LINUX
-    {"mousedev", (int*)&mousedev, (int)"/dev/ttyS0"},
-    {"mousetype", (int*)&mousetype, (int)"microsoft"},
 #endif
 
     {"use_mouse",&usemouse, 1},
@@ -279,22 +266,22 @@ default_t	defaults[] =
     {"screenblocks",&screenblocks, 9},
     {"detaillevel",&detailLevel, 0},
 
-    {"snd_channels",&numChannels, 3},
+    {"snd_channels",&numChannels, 8},
 
 
 
     {"usegamma",&usegamma, 0},
 
-    {"chatmacro0", (int *) &chat_macros[0], (int) HUSTR_CHATMACRO0 },
-    {"chatmacro1", (int *) &chat_macros[1], (int) HUSTR_CHATMACRO1 },
-    {"chatmacro2", (int *) &chat_macros[2], (int) HUSTR_CHATMACRO2 },
-    {"chatmacro3", (int *) &chat_macros[3], (int) HUSTR_CHATMACRO3 },
-    {"chatmacro4", (int *) &chat_macros[4], (int) HUSTR_CHATMACRO4 },
-    {"chatmacro5", (int *) &chat_macros[5], (int) HUSTR_CHATMACRO5 },
-    {"chatmacro6", (int *) &chat_macros[6], (int) HUSTR_CHATMACRO6 },
-    {"chatmacro7", (int *) &chat_macros[7], (int) HUSTR_CHATMACRO7 },
-    {"chatmacro8", (int *) &chat_macros[8], (int) HUSTR_CHATMACRO8 },
-    {"chatmacro9", (int *) &chat_macros[9], (int) HUSTR_CHATMACRO9 }
+    {"chatmacro0", NULL, 0, &chat_macros[0], HUSTR_CHATMACRO0 },
+    {"chatmacro1", NULL, 0, &chat_macros[1], HUSTR_CHATMACRO1 },
+    {"chatmacro2", NULL, 0, &chat_macros[2], HUSTR_CHATMACRO2 },
+    {"chatmacro3", NULL, 0, &chat_macros[3], HUSTR_CHATMACRO3 },
+    {"chatmacro4", NULL, 0, &chat_macros[4], HUSTR_CHATMACRO4 },
+    {"chatmacro5", NULL, 0, &chat_macros[5], HUSTR_CHATMACRO5 },
+    {"chatmacro6", NULL, 0, &chat_macros[6], HUSTR_CHATMACRO6 },
+    {"chatmacro7", NULL, 0, &chat_macros[7], HUSTR_CHATMACRO7 },
+    {"chatmacro8", NULL, 0, &chat_macros[8], HUSTR_CHATMACRO8 },
+    {"chatmacro9", NULL, 0, &chat_macros[9], HUSTR_CHATMACRO9 }
 
 };
 
@@ -317,14 +304,13 @@ void M_SaveDefaults (void)
 		
     for (i=0 ; i<numdefaults ; i++)
     {
-	if (defaults[i].defaultvalue > -0xfff
-	    && defaults[i].defaultvalue < 0xfff)
+	if (defaults[i].location)
 	{
 	    v = *defaults[i].location;
 	    fprintf (f,"%s\t\t%i\n",defaults[i].name,v);
 	} else {
 	    fprintf (f,"%s\t\t\"%s\"\n",defaults[i].name,
-		     * (char **) (defaults[i].location));
+		     *defaults[i].strlocation);
 	}
     }
 	
@@ -351,7 +337,12 @@ void M_LoadDefaults (void)
     // set everything to base values
     numdefaults = sizeof(defaults)/sizeof(defaults[0]);
     for (i=0 ; i<numdefaults ; i++)
-	*defaults[i].location = defaults[i].defaultvalue;
+    {
+	if (defaults[i].location)
+	    *defaults[i].location = defaults[i].defaultvalue;
+	else
+	    *defaults[i].strlocation = defaults[i].defaultstring;
+    }
     
     // check for a custom default file
     i = M_CheckParm ("-config");
@@ -370,7 +361,7 @@ void M_LoadDefaults (void)
 	while (!feof(f))
 	{
 	    isstring = false;
-	    if (fscanf (f, "%79s %[^\n]\n", def, strparm) == 2)
+	    if (fscanf (f, "%79s %99[^\n]\n", def, strparm) == 2)
 	    {
 		if (strparm[0] == '"')
 		{
@@ -388,11 +379,10 @@ void M_LoadDefaults (void)
 		for (i=0 ; i<numdefaults ; i++)
 		    if (!strcmp(def, defaults[i].name))
 		    {
-			if (!isstring)
+			if (!isstring && defaults[i].location)
 			    *defaults[i].location = parm;
-			else
-			    *defaults[i].location =
-				(int) newstring;
+			else if (isstring && defaults[i].strlocation)
+			    *defaults[i].strlocation = newstring;
 			break;
 		    }
 	    }
