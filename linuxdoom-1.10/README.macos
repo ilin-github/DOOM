@@ -11,6 +11,12 @@ native 64-bit program with the Xcode command line tools and Homebrew:
 This makes build/doom. The same steps work on Linux, where SDL2 comes from
 the package manager (libsdl2-dev on Debian and Ubuntu).
 
+To build and start the game in one step, double-click play.command in the
+top folder of the repository, or run it from a terminal. It builds the code
+that is checked out, and passes any options on to the game. Besides the
+places listed below, it looks for freedoom2.wad in a freedoom folder in or
+next to the repository.
+
 
 Game data
 ---------
