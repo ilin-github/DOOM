@@ -128,6 +128,9 @@
 #define PD_BLUEK	"You need a blue key to open this door"
 #define PD_REDK	"You need a red key to open this door"
 #define PD_YELLOWK	"You need a yellow key to open this door"
+#define PD_BLUES	"The blue key switch opens this door"
+#define PD_REDS	"The red key switch opens this door"
+#define PD_YELLOWS	"The yellow key switch opens this door"
 
 //
 //	G_game.C
