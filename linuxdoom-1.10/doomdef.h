@@ -95,6 +95,16 @@ typedef enum
 #define SCREENHEIGHT 200
 //(int)(SCREEN_MUL*BASE_WIDTH*INV_ASPECT_RATIO) //200
 
+// The frame buffers have HIRES times the resolution of the original.
+// The renderer and the automap work in frame buffer pixels. All 2D
+//  graphics (status bar, menus, intermission) keep their 320x200
+//  coordinates, and v_video.c enlarges them.
+// 4 is a good match for the 8192 angles in tables.c: with more columns
+//  than that, neighbours at the edge of the view share an angle.
+#define HIRES		4
+#define FRAMEWIDTH	(SCREENWIDTH*HIRES)
+#define FRAMEHEIGHT	(SCREENHEIGHT*HIRES)
+
 
 
 

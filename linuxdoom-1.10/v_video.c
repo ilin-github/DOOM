@@ -40,7 +40,8 @@ rcsid[] = "$Id: v_video.c,v 1.5 1997/02/03 22:45:13 b1 Exp $";
 #include "v_video.h"
 
 
-// Each screen is [SCREENWIDTH*SCREENHEIGHT]; 
+// Each screen is [FRAMEWIDTH*FRAMEHEIGHT]. 
+// Coordinates and sizes here are those of the original 320x200 screen.
 byte*				screens[5];	
  
 int				dirtybox[4]; 
@@ -184,17 +185,52 @@ V_CopyRect
 #endif 
     V_MarkRect (destx, desty, width, height); 
 	 
-    src = screens[srcscrn]+SCREENWIDTH*srcy+srcx; 
-    dest = screens[destscrn]+SCREENWIDTH*desty+destx; 
+    src = screens[srcscrn]+(FRAMEWIDTH*srcy+srcx)*HIRES; 
+    dest = screens[destscrn]+(FRAMEWIDTH*desty+destx)*HIRES; 
 
-    for ( ; height>0 ; height--) 
+    for (height *= HIRES ; height>0 ; height--) 
     { 
-	memcpy (dest, src, width); 
-	src += SCREENWIDTH; 
-	dest += SCREENWIDTH; 
+	memcpy (dest, src, width*HIRES); 
+	src += FRAMEWIDTH; 
+	dest += FRAMEWIDTH; 
     } 
 } 
  
+
+//
+// V_DrawColumn
+// Draws the posts of a patch column, enlarged by HIRES.
+// desttop is where the top left pixel of the column goes.
+//
+void
+V_DrawColumn
+( byte*		desttop,
+  column_t*	column )
+{
+    byte*	source;
+    byte*	dest;
+    int		count;
+    int		i;
+
+    // step through the posts in a column
+    while (column->topdelta != 0xff )
+    {
+	source = (byte *)column + 3;
+	dest = desttop + column->topdelta*FRAMEWIDTH*HIRES;
+
+	for (count = column->length ; count > 0 ; count--)
+	{
+	    for (i=0 ; i<HIRES ; i++)
+	    {
+		memset (dest, *source, HIRES);
+		dest += FRAMEWIDTH;
+	    }
+	    source++;
+	}
+	column = (column_t *)(  (byte *)column + column->length + 4 );
+    }
+}
+
 
 //
 // V_DrawPatch
@@ -208,12 +244,8 @@ V_DrawPatch
   patch_t*	patch ) 
 { 
 
-    int		count;
     int		col; 
-    column_t*	column; 
     byte*	desttop;
-    byte*	dest;
-    byte*	source; 
     int		w; 
 	 
     y -= SHORT(patch->topoffset); 
@@ -236,29 +268,14 @@ V_DrawPatch
 	V_MarkRect (x, y, SHORT(patch->width), SHORT(patch->height)); 
 
     col = 0; 
-    desttop = screens[scrn]+y*SCREENWIDTH+x; 
+    desttop = screens[scrn]+(y*FRAMEWIDTH+x)*HIRES; 
 	 
     w = SHORT(patch->width); 
 
-    for ( ; col<w ; x++, col++, desttop++)
+    for ( ; col<w ; x++, col++, desttop+=HIRES)
     { 
-	column = (column_t *)((byte *)patch + LONG(patch->columnofs[col])); 
- 
-	// step through the posts in a column 
-	while (column->topdelta != 0xff ) 
-	{ 
-	    source = (byte *)column + 3; 
-	    dest = desttop + column->topdelta*SCREENWIDTH; 
-	    count = column->length; 
-			 
-	    while (count--) 
-	    { 
-		*dest = *source++; 
-		dest += SCREENWIDTH; 
-	    } 
-	    column = (column_t *)(  (byte *)column + column->length 
-				    + 4 ); 
-	} 
+	V_DrawColumn (desttop, (column_t *)
+		      ((byte *)patch + LONG(patch->columnofs[col])));
     }			 
 } 
  
@@ -275,12 +292,8 @@ V_DrawPatchFlipped
   patch_t*	patch ) 
 { 
 
-    int		count;
     int		col; 
-    column_t*	column; 
     byte*	desttop;
-    byte*	dest;
-    byte*	source; 
     int		w; 
 	 
     y -= SHORT(patch->topoffset); 
@@ -301,29 +314,14 @@ V_DrawPatchFlipped
 	V_MarkRect (x, y, SHORT(patch->width), SHORT(patch->height)); 
 
     col = 0; 
-    desttop = screens[scrn]+y*SCREENWIDTH+x; 
+    desttop = screens[scrn]+(y*FRAMEWIDTH+x)*HIRES; 
 	 
     w = SHORT(patch->width); 
 
-    for ( ; col<w ; x++, col++, desttop++) 
+    for ( ; col<w ; x++, col++, desttop+=HIRES) 
     { 
-	column = (column_t *)((byte *)patch + LONG(patch->columnofs[w-1-col])); 
- 
-	// step through the posts in a column 
-	while (column->topdelta != 0xff ) 
-	{ 
-	    source = (byte *)column + 3; 
-	    dest = desttop + column->topdelta*SCREENWIDTH; 
-	    count = column->length; 
-			 
-	    while (count--) 
-	    { 
-		*dest = *source++; 
-		dest += SCREENWIDTH; 
-	    } 
-	    column = (column_t *)(  (byte *)column + column->length 
-				    + 4 ); 
-	} 
+	V_DrawColumn (desttop, (column_t *)
+		      ((byte *)patch + LONG(patch->columnofs[w-1-col])));
     }			 
 } 
  
@@ -411,6 +409,7 @@ V_DrawBlock
   byte*		src ) 
 { 
     byte*	dest; 
+    int		i;
 	 
 #ifdef RANGECHECK 
     if (x<0
@@ -425,13 +424,16 @@ V_DrawBlock
  
     V_MarkRect (x, y, width, height); 
  
-    dest = screens[scrn] + y*SCREENWIDTH+x; 
+    dest = screens[scrn] + (y*FRAMEWIDTH+x)*HIRES; 
 
     while (height--) 
     { 
-	memcpy (dest, src, width); 
+	for (i=0 ; i<width ; i++)
+	    memset (dest+i*HIRES, src[i], HIRES);
+	for (i=1 ; i<HIRES ; i++)
+	    memcpy (dest+i*FRAMEWIDTH, dest, width*HIRES); 
 	src += width; 
-	dest += SCREENWIDTH; 
+	dest += FRAMEWIDTH*HIRES; 
     } 
 } 
  
@@ -451,6 +453,7 @@ V_GetBlock
   byte*		dest ) 
 { 
     byte*	src; 
+    int		i;
 	 
 #ifdef RANGECHECK 
     if (x<0
@@ -463,15 +466,40 @@ V_GetBlock
     }
 #endif 
  
-    src = screens[scrn] + y*SCREENWIDTH+x; 
+    src = screens[scrn] + (y*FRAMEWIDTH+x)*HIRES; 
 
     while (height--) 
     { 
-	memcpy (dest, src, width); 
-	src += SCREENWIDTH; 
+	for (i=0 ; i<width ; i++)
+	    dest[i] = src[i*HIRES]; 
+	src += FRAMEWIDTH*HIRES; 
 	dest += width; 
     } 
 } 
+
+
+
+
+//
+// V_FillFlat
+// Tiles the top of a screen with a flat, down to the given height.
+//
+void
+V_FillFlat
+( int		scrn,
+  int		height,
+  byte*		flat )
+{
+    byte*	dest;
+    int		x;
+    int		y;
+
+    dest = screens[scrn];
+
+    for (y=0 ; y<height*HIRES ; y++)
+	for (x=0 ; x<FRAMEWIDTH ; x++)
+	    *dest++ = flat[((y/HIRES&63)<<6) + (x/HIRES&63)];
+}
 
 
 
@@ -486,8 +514,8 @@ void V_Init (void)
 		
     // stick these in low dos memory on PCs
 
-    base = I_AllocLow (SCREENWIDTH*SCREENHEIGHT*4);
+    base = I_AllocLow (FRAMEWIDTH*FRAMEHEIGHT*4);
 
     for (i=0 ; i<4 ; i++)
-	screens[i] = base + i*SCREENWIDTH*SCREENHEIGHT;
+	screens[i] = base + i*FRAMEWIDTH*FRAMEHEIGHT;
 }

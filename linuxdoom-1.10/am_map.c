@@ -106,8 +106,10 @@ static const char rcsid[] = "$Id: am_map.c,v 1.4 1997/02/03 21:24:33 b1 Exp $";
 // scale on entry
 #define INITSCALEMTOF (.2*FRACUNIT)
 // how much the automap moves window per tic in frame-buffer coordinates
-// moves 140 pixels in 1 second
-#define F_PANINC	4
+// moves 140 pixels of the original in 1 second
+#define F_PANINC	(4*HIRES)
+// how wide the lines are
+#define LINEWIDTH	((HIRES+1)/2)
 // how much zoom-in per tic
 // goes to 2x in 1 second
 #define M_ZOOMIN        ((int) (1.02*FRACUNIT))
@@ -117,7 +119,7 @@ static const char rcsid[] = "$Id: am_map.c,v 1.4 1997/02/03 21:24:33 b1 Exp $";
 
 // translates between frame-buffer and map distances
 #define FTOM(x) FixedMul(((x)<<16),scale_ftom)
-#define MTOF(x) (FixedMul((x),scale_mtof)>>16)
+#define MTOF(x) ((int)(((int64_t)(x)*scale_mtof)>>32))
 // translates between frame-buffer and map coordinates
 #define CXMTOF(x)  (f_x + MTOF((x)-m_x))
 #define CYMTOF(y)  (f_y + (f_h - MTOF((y)-m_y)))
@@ -219,8 +221,8 @@ static int 	grid = 0;
 static int 	leveljuststarted = 1; 	// kluge until AM_LevelInit() is called
 
 boolean    	automapactive = false;
-static int 	finit_width = SCREENWIDTH;
-static int 	finit_height = SCREENHEIGHT - 32;
+static int 	finit_width = FRAMEWIDTH;
+static int 	finit_height = FRAMEHEIGHT - 32*HIRES;
 
 // location of window on screen
 static int 	f_x;
@@ -290,7 +292,6 @@ static cheatseq_t cheat_amap = { cheat_amap_seq, 0 };
 static boolean stopped = true;
 
 extern boolean viewactive;
-//extern byte screens[][SCREENWIDTH*SCREENHEIGHT];
 
 
 
@@ -861,8 +862,8 @@ AM_clipMline
     register int	outside;
     
     fpoint_t	tmp;
-    int		dx;
-    int		dy;
+    int64_t	dx;
+    int64_t	dy;
 
     
 #define DOOUTCODE(oc, mx, my) \
@@ -972,6 +973,24 @@ AM_clipMline
 
 
 //
+// Draws one dot of a line, LINEWIDTH pixels wide.
+//
+static void
+AM_putDot
+( int		x,
+  int		y,
+  int		color )
+{
+    int		i;
+    int		j;
+
+    for (j=y ; j<y+LINEWIDTH && j<f_h ; j++)
+	for (i=x ; i<x+LINEWIDTH && i<f_w ; i++)
+	    fb[j*f_w+i] = color;
+}
+
+
+//
 // Classic Bresenham w/ whatever optimizations needed for speed
 //
 void
@@ -1001,7 +1020,6 @@ AM_drawFline
 	return;
     }
 
-#define PUTDOT(xx,yy,cc) fb[(yy)*f_w+(xx)]=(cc)
 
     dx = fl->b.x - fl->a.x;
     ax = 2 * (dx<0 ? -dx : dx);
@@ -1019,7 +1037,7 @@ AM_drawFline
 	d = ay - ax/2;
 	while (1)
 	{
-	    PUTDOT(x,y,color);
+	    AM_putDot(x, y, color);
 	    if (x == fl->b.x) return;
 	    if (d>=0)
 	    {
@@ -1035,7 +1053,7 @@ AM_drawFline
 	d = ax - ay/2;
 	while (1)
 	{
-	    PUTDOT(x, y, color);
+	    AM_putDot(x, y, color);
 	    if (y == fl->b.y) return;
 	    if (d >= 0)
 	    {
@@ -1312,12 +1330,12 @@ void AM_drawMarks(void)
 	{
 	    //      w = SHORT(marknums[i]->width);
 	    //      h = SHORT(marknums[i]->height);
-	    w = 5; // because something's wrong with the wad, i guess
-	    h = 6; // because something's wrong with the wad, i guess
+	    w = 5*HIRES; // because something's wrong with the wad, i guess
+	    h = 6*HIRES; // because something's wrong with the wad, i guess
 	    fx = CXMTOF(markpoints[i].x);
 	    fy = CYMTOF(markpoints[i].y);
 	    if (fx >= f_x && fx <= f_w - w && fy >= f_y && fy <= f_h - h)
-		V_DrawPatch(fx, fy, FB, marknums[i]);
+		V_DrawPatch(fx/HIRES, fy/HIRES, FB, marknums[i]);
 	}
     }
 
@@ -1325,7 +1343,7 @@ void AM_drawMarks(void)
 
 void AM_drawCrosshair(int color)
 {
-    fb[(f_w*(f_h+1))/2] = color; // single point for now
+    AM_putDot(f_w/2, f_h/2, color); // single point for now
 
 }
 

@@ -156,9 +156,15 @@ wipe_initMelt
     // setup initial column positions
     // (y<0 => not ready to scroll yet)
     y = (int *) Z_Malloc(width*sizeof(int), PU_STATIC, 0);
+    // (the strips are as wide as in the original)
     y[0] = -(M_Random()%16);
     for (i=1;i<width;i++)
     {
+	if (i%HIRES)
+	{
+	    y[i] = y[i-1];
+	    continue;
+	}
 	r = (M_Random()%3) - 1;
 	y[i] = y[i-1] + r;
 	if (y[i] > 0) y[i] = 0;
@@ -195,7 +201,7 @@ wipe_doMelt
 	    }
 	    else if (y[i] < height)
 	    {
-		dy = (y[i] < 16) ? y[i]+1 : 8;
+		dy = (y[i] < 16*HIRES) ? y[i]+HIRES : 8*HIRES;
 		if (y[i]+dy >= height) dy = height - y[i];
 		s = &((short *)wipe_scr_end)[i*height+y[i]];
 		d = &((short *)wipe_scr)[y[i]*width+i];
@@ -254,7 +260,7 @@ wipe_EndScreen
 {
     wipe_scr_end = screens[3];
     I_ReadScreen(wipe_scr_end);
-    V_DrawBlock(x, y, 0, width, height, wipe_scr_start); // restore start scr.
+    memcpy(screens[0], wipe_scr_start, width*height); // restore start scr.
     return 0;
 }
 

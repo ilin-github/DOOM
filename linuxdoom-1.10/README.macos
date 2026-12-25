@@ -61,6 +61,18 @@ or start with -nomouse, to play with the keyboard only. Savegames are
 written to the current directory.
 
 
+Picture
+-------
+
+The game draws at 1280x800, four times the original resolution in both
+directions. The factor is HIRES in doomdef.h.
+
+The levels are brighter than in the original. To change that, quit the
+game and set world_brightness in ~/.doomrc, from 0 (as dark as the original)
+to 10 (no darkness at all). The default is 5. F11 brightens the whole
+picture, in four steps.
+
+
 Options
 -------
 

@@ -69,6 +69,11 @@ V_CopyRect
   int		destscrn );
 
 void
+V_DrawColumn
+( byte*		desttop,
+  column_t*	column );
+
+void
 V_DrawPatch
 ( int		x,
   int		y,
@@ -102,6 +107,12 @@ V_GetBlock
   int		width,
   int		height,
   byte*		dest );
+
+void
+V_FillFlat
+( int		scrn,
+  int		height,
+  byte*		flat );
 
 
 void
